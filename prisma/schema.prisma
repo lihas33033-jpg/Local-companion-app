@@ -1,0 +1,117 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String           @id @default(uuid())
+  email          String           @unique
+  passwordHash   String
+  ageVerifiedAt  DateTime?
+  createdAt      DateTime         @default(now())
+  status         String           @default("ACTIVE") // ACTIVE, SUSPENDED
+  consents       UserConsent[]
+  chatThreads    ChatThread[]
+  mediaJobs      MediaJob[]
+  generatedMedia GeneratedMedia[]
+}
+
+model UserConsent {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  policyVersion String
+  acceptedAt    DateTime @default(now())
+}
+
+model Avatar {
+  id              String      @id @default(uuid())
+  name            String
+  slug            String      @unique
+  bio             String
+  personaPrompt   String
+  toneProfile     String
+  allowedFeatures String      // e.g., "chat,voice,image"
+  voiceProfileId  String      // Profile key (e.g. "emma", "james")
+  imageProfileId  String      // Style preset (e.g. "cinematic", "anime")
+  status          String      @default("ACTIVE") // ACTIVE, ARCHIVED
+  chatThreads     ChatThread[]
+  mediaJobs       MediaJob[]
+}
+
+model ChatThread {
+  id        String        @id @default(uuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatarId  String
+  avatar    Avatar        @relation(fields: [avatarId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  ChatMessage[]
+}
+
+model ChatMessage {
+  id                    String     @id @default(uuid())
+  threadId              String
+  thread                ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  senderType            String     // USER, AVATAR
+  messageText           String
+  modelName             String?
+  promptTemplateVersion String?
+  createdAt             DateTime   @default(now())
+  audioPath             String?    // Cached TTS audio path (if generated)
+}
+
+model MediaJob {
+  id             String           @id @default(uuid())
+  userId         String
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatarId       String
+  avatar         Avatar           @relation(fields: [avatarId], references: [id], onDelete: Cascade)
+  jobType        String           // IMAGE, VOICE
+  status         String           // PENDING, PROCESSING, COMPLETED, FAILED
+  inputPrompt    String
+  modelName      String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  errorMessage   String?
+  generatedMedia GeneratedMedia[]
+}
+
+model GeneratedMedia {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId        String?
+  job          MediaJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  mediaType    String    // IMAGE, VOICE
+  filePath     String    // Local file system path relative to public/
+  previewPath  String?   // Small thumbnail if image
+  metadataJson String?   // JSON configuration of generation settings
+  createdAt    DateTime  @default(now())
+}
+
+model ModerationEvent {
+  id           String   @id @default(uuid())
+  userId       String?
+  eventType    String   // BANNED_WORD, SUSPICIOUS_PROMPT
+  inputContent String
+  details      String?
+  createdAt    DateTime @default(now())
+}
+
+model SystemConfig {
+  id          String  @id @default("default")
+  mockMode    Boolean @default(true)
+  ollamaUrl   String  @default("http://localhost:11434")
+  ollamaModel String  @default("llama3")
+  ttsUrl      String  @default("http://localhost:8000")
+  imageUrl    String  @default("http://localhost:7860")
+}
