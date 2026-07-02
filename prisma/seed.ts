@@ -63,6 +63,27 @@ async function main() {
     console.log(`Avatar ${seeded.name} seeded.`);
   }
 
+  // 3. Seed Admin User
+  const adminEmail = 'admin@aura.local';
+  const existingAdmin = await prisma.user.findUnique({
+    where: { email: adminEmail },
+  });
+
+  if (!existingAdmin) {
+    const { hashPassword } = await import('../src/lib/authHelper');
+    const adminUser = await prisma.user.create({
+      data: {
+        email: adminEmail,
+        passwordHash: hashPassword('AdminSecurePass123'),
+        role: 'ADMIN',
+        ageVerifiedAt: new Date(),
+      },
+    });
+    console.log('Admin user seeded:', adminUser.email);
+  } else {
+    console.log('Admin user already exists.');
+  }
+
   console.log('Seeding completed successfully!');
 }
 

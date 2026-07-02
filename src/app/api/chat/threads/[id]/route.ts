@@ -25,12 +25,37 @@ export async function GET(
       return NextResponse.json({ error: 'Thread not found' }, { status: 404 });
     }
 
-    const messages = await prisma.chatMessage.findMany({
-      where: { threadId },
-      orderBy: { createdAt: 'asc' },
-    });
+    const { searchParams } = new URL(req.url);
+    const limit = parseInt(searchParams.get('limit') || '50', 10);
+    const cursor = searchParams.get('cursor') || undefined;
+    const paginate = searchParams.get('paginate') === 'true';
 
-    return NextResponse.json(messages);
+    if (paginate) {
+      const messages = await prisma.chatMessage.findMany({
+        where: { threadId },
+        orderBy: { createdAt: 'asc' },
+        take: limit + 1,
+        ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+      });
+
+      let nextCursor: string | undefined = undefined;
+      if (messages.length > limit) {
+        const nextItem = messages.pop();
+        nextCursor = nextItem?.id;
+      }
+
+      return NextResponse.json({
+        messages,
+        nextCursor,
+      });
+    } else {
+      const messages = await prisma.chatMessage.findMany({
+        where: { threadId },
+        orderBy: { createdAt: 'asc' },
+      });
+
+      return NextResponse.json(messages);
+    }
   } catch (error) {
     console.error('Fetch messages error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
@@ -48,10 +73,22 @@ export async function POST(
     }
 
     const { id: threadId } = await params;
-    const { messageText } = await req.json();
 
-    if (!messageText || !messageText.trim()) {
-      return NextResponse.json({ error: 'Message text is required' }, { status: 400 });
+    let body;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+
+    const { messageText } = body;
+
+    if (!messageText || typeof messageText !== 'string' || !messageText.trim()) {
+      return NextResponse.json({ error: 'Message text is required and must be a string' }, { status: 400 });
+    }
+
+    if (messageText.trim().length > 4000) {
+      return NextResponse.json({ error: 'Message text must be under 4000 characters' }, { status: 400 });
     }
 
     // Verify thread ownership and fetch associated avatar

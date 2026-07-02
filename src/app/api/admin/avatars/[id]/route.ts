@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser } from '@/lib/jwtVerify';
+import { requireAdmin } from '@/lib/jwtVerify';
 
 export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authUser = getAuthUser(req);
-    if (!authUser) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const adminCheck = await requireAdmin(req);
+    if (adminCheck.status !== 200) {
+      return NextResponse.json({ error: adminCheck.error }, { status: adminCheck.status });
     }
 
     const { id: avatarId } = await params;
@@ -60,9 +60,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authUser = getAuthUser(req);
-    if (!authUser) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const adminCheck = await requireAdmin(req);
+    if (adminCheck.status !== 200) {
+      return NextResponse.json({ error: adminCheck.error }, { status: adminCheck.status });
     }
 
     const { id: avatarId } = await params;

@@ -14,6 +14,7 @@ model User {
   id             String           @id @default(uuid())
   email          String           @unique
   passwordHash   String
+  role           String           @default("USER")
   ageVerifiedAt  DateTime?
   createdAt      DateTime         @default(now())
   status         String           @default("ACTIVE") // ACTIVE, SUSPENDED
@@ -32,16 +33,16 @@ model UserConsent {
 }
 
 model Avatar {
-  id              String      @id @default(uuid())
+  id              String       @id @default(uuid())
   name            String
-  slug            String      @unique
+  slug            String       @unique
   bio             String
   personaPrompt   String
   toneProfile     String
-  allowedFeatures String      // e.g., "chat,voice,image"
-  voiceProfileId  String      // Profile key (e.g. "emma", "james")
-  imageProfileId  String      // Style preset (e.g. "cinematic", "anime")
-  status          String      @default("ACTIVE") // ACTIVE, ARCHIVED
+  allowedFeatures String // e.g., "chat,voice,image"
+  voiceProfileId  String // Profile key (e.g. "emma", "james")
+  imageProfileId  String // Style preset (e.g. "cinematic", "anime")
+  status          String       @default("ACTIVE") // ACTIVE, ARCHIVED
   chatThreads     ChatThread[]
   mediaJobs       MediaJob[]
 }
@@ -61,12 +62,12 @@ model ChatMessage {
   id                    String     @id @default(uuid())
   threadId              String
   thread                ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  senderType            String     // USER, AVATAR
+  senderType            String // USER, AVATAR
   messageText           String
   modelName             String?
   promptTemplateVersion String?
   createdAt             DateTime   @default(now())
-  audioPath             String?    // Cached TTS audio path (if generated)
+  audioPath             String? // Cached TTS audio path (if generated)
 }
 
 model MediaJob {
@@ -75,8 +76,8 @@ model MediaJob {
   user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   avatarId       String
   avatar         Avatar           @relation(fields: [avatarId], references: [id], onDelete: Cascade)
-  jobType        String           // IMAGE, VOICE
-  status         String           // PENDING, PROCESSING, COMPLETED, FAILED
+  jobType        String // IMAGE, VOICE
+  status         String // PENDING, PROCESSING, COMPLETED, FAILED
   inputPrompt    String
   modelName      String?
   startedAt      DateTime?
@@ -91,17 +92,17 @@ model GeneratedMedia {
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   jobId        String?
   job          MediaJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  mediaType    String    // IMAGE, VOICE
-  filePath     String    // Local file system path relative to public/
-  previewPath  String?   // Small thumbnail if image
-  metadataJson String?   // JSON configuration of generation settings
+  mediaType    String // IMAGE, VOICE
+  filePath     String // Local file system path relative to public/
+  previewPath  String? // Small thumbnail if image
+  metadataJson String? // JSON configuration of generation settings
   createdAt    DateTime  @default(now())
 }
 
 model ModerationEvent {
   id           String   @id @default(uuid())
   userId       String?
-  eventType    String   // BANNED_WORD, SUSPICIOUS_PROMPT
+  eventType    String // BANNED_WORD, SUSPICIOUS_PROMPT
   inputContent String
   details      String?
   createdAt    DateTime @default(now())

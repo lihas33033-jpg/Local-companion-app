@@ -6,7 +6,9 @@ export async function POST(req: NextRequest) {
   try {
     const { email, password } = await req.json();
 
-    if (!email || !password) {
+    const normalizedEmail = email ? email.trim().toLowerCase() : '';
+
+    if (!normalizedEmail || !password) {
       return NextResponse.json(
         { error: 'Email and password are required' },
         { status: 400 }
@@ -14,7 +16,7 @@ export async function POST(req: NextRequest) {
     }
 
     const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase() },
+      where: { email: normalizedEmail },
     });
 
     if (!user || !verifyPassword(password, user.passwordHash)) {
@@ -35,6 +37,7 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       email: user.email,
       status: user.status,
+      role: user.role,
     });
 
     return NextResponse.json({

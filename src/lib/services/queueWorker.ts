@@ -2,17 +2,19 @@ import { prisma } from '../prisma';
 import { generateVoiceAudio } from './voiceService';
 import { generateAvatarImage } from './imageService';
 
-let workerActive = false;
-let workerInterval: NodeJS.Timeout | null = null;
+const globalForWorker = globalThis as unknown as {
+  workerActive: boolean | undefined;
+  workerInterval: NodeJS.Timeout | undefined;
+};
 
 export function startQueueWorker() {
-  if (workerActive) {
+  if (globalForWorker.workerActive) {
     return;
   }
-  workerActive = true;
+  globalForWorker.workerActive = true;
   console.log('[QueueWorker] Starting background worker loop...');
 
-  workerInterval = setInterval(async () => {
+  globalForWorker.workerInterval = setInterval(async () => {
     try {
       await processNextJob();
     } catch (error) {
@@ -22,11 +24,11 @@ export function startQueueWorker() {
 }
 
 export function stopQueueWorker() {
-  if (workerInterval) {
-    clearInterval(workerInterval);
-    workerInterval = null;
+  if (globalForWorker.workerInterval) {
+    clearInterval(globalForWorker.workerInterval);
+    globalForWorker.workerInterval = undefined;
   }
-  workerActive = false;
+  globalForWorker.workerActive = false;
   console.log('[QueueWorker] Background worker loop stopped.');
 }
 
@@ -47,15 +49,23 @@ async function processNextJob() {
 
   // Transition to PROCESSING
   try {
-    await prisma.mediaJob.update({
-      where: { id: jobId },
+    const updateResult = await prisma.mediaJob.updateMany({
+      where: {
+        id: jobId,
+        status: 'PENDING',
+      },
       data: {
         status: 'PROCESSING',
         startedAt: new Date(),
       },
     });
+
+    if (updateResult.count === 0) {
+      // Already claimed by another process
+      return;
+    }
   } catch {
-    // Handled in case another process/thread claimed it first
+    // Handled in case database update error occurs
     return;
   }
 
