@@ -28,7 +28,7 @@ export async function moderatePrompt(
       await prisma.moderationEvent.create({
         data: {
           userId,
-          eventType: 'POLICY_VIOLATION',
+          eventType: 'BANNED_WORD',
           inputContent: trimmedPrompt,
           details: reason,
         },

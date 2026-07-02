@@ -6,22 +6,33 @@ export async function POST(req: NextRequest) {
   try {
     const { email, password } = await req.json();
 
-    if (!email || !password) {
+    const normalizedEmail = email ? email.trim().toLowerCase() : '';
+
+    if (!normalizedEmail || !password) {
       return NextResponse.json(
         { error: 'Email and password are required' },
         { status: 400 }
       );
     }
 
-    if (password.length < 6) {
+    if (!/\S+@\S+\.\S+/.test(normalizedEmail)) {
       return NextResponse.json(
-        { error: 'Password must be at least 6 characters long' },
+        { error: 'Invalid email address format' },
+        { status: 400 }
+      );
+    }
+
+    const hasLetter = /[a-zA-Z]/.test(password);
+    const hasNumber = /[0-9]/.test(password);
+    if (password.length < 8 || !hasLetter || !hasNumber) {
+      return NextResponse.json(
+        { error: 'Password must be at least 8 characters long and contain both letters and numbers' },
         { status: 400 }
       );
     }
 
     const existingUser = await prisma.user.findUnique({
-      where: { email: email.toLowerCase() },
+      where: { email: normalizedEmail },
     });
 
     if (existingUser) {
@@ -34,8 +45,9 @@ export async function POST(req: NextRequest) {
     const passwordHash = hashPassword(password);
     const user = await prisma.user.create({
       data: {
-        email: email.toLowerCase(),
+        email: normalizedEmail,
         passwordHash,
+        role: 'USER',
       },
     });
 
@@ -43,6 +55,7 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       email: user.email,
       status: user.status,
+      role: user.role,
     });
 
     return NextResponse.json({
